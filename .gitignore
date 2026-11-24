@@ -1,0 +1,51 @@
+# ---------------------------------------------------------------
+# STM32CubeIDE build output (regenerated on every build)
+# ---------------------------------------------------------------
+**/Debug/
+**/Release/
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.o
+*.d
+*.su
+*.cyclo
+
+# ---------------------------------------------------------------
+# CubeIDE / Eclipse workspace state (machine-specific, never commit)
+# The per-project files .project, .cproject, .settings/ and .mxproject
+# ARE committed: they define how the project builds.
+# ---------------------------------------------------------------
+.metadata/
+RemoteSystemsTempFiles/
+*.launch.bak
+
+# ---------------------------------------------------------------
+# Secrets: crypto keys for Phase 4. NEVER commit these.
+# ---------------------------------------------------------------
+keys/
+*.pem
+*.key
+*.der
+secrets.*
+.env
+
+# ---------------------------------------------------------------
+# Python tooling (tools/)
+# ---------------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---------------------------------------------------------------
+# Generated OTA packages (built from sources + keys)
+# ---------------------------------------------------------------
+tools/out/
+
+# Editors / OS
+.vscode/
+*.swp
+.DS_Store
