@@ -23,19 +23,102 @@ Each entry records: the options considered, the choice made, the reason, and the
 - **Reason:** anyone can rebuild the project from the sources. `Drivers/` is committed so
   the build does not depend on the locally installed CubeMX firmware package version.
 
+## D-003 — Flash partitioning principle (2026-12-01)
+
+- **Constraint:** flash is programmed per byte/word (bits 1 → 0 only) but erased per
+  **sector** (RM0383 §3.5). The F411 has a single bank with unequal sectors.
+- **Choice:** every region that must be erased independently gets **its own sector(s)**;
+  no sector is shared between two regions.
+- **Reason:** erasing one region (e.g. a slot before an update) must never destroy
+  another (e.g. metadata or the bootloader).
+
+## D-004 — Bootloader size: sectors 0–2, 48 KB (2026-12-01)
+
+- **Options:** 16 KB (sector 0), 32 KB (sectors 0–1), 48 KB (sectors 0–2).
+- **Choice:** 48 KB, sectors 0–2 at `0x0800_0000`.
+- **Reason:** the bootloader must start at `0x0800_0000` (reset vector table). It is ~8 KB
+  today but will grow with AES, SHA-256 and signature verification in Phase 4 (+10–30 KB
+  depending on the library). Growing it later would shift every other address.
+
+## D-005 — Metadata in its own sector: sector 3, 16 KB (2026-12-01)
+
+- **Choice:** sector 3 at `0x0800_C000`, although metadata is only a few dozen bytes.
+- **Reason:** updating metadata requires erasing its sector; sharing a sector with a slot
+  or the bootloader would erase those too.
+- **Open point (Phase 2):** erase + rewrite is not power-loss safe. Options to evaluate:
+  two copies with a sequence number (may need a second sector), or append-only records
+  inside the sector.
+
+## D-006 — Slots A and B: sectors 6 and 7, 128 KB each (2026-12-01)
+
+- **Choice:** slot A = sector 6 (`0x0804_0000`), slot B = sector 7 (`0x0806_0000`).
+- **Reason:** both slots must be the **same size**, because either one can become the
+  passive slot and must hold any release. Sectors 6 and 7 are the only symmetric large
+  pair. 128 KB is well above the expected app size (~30–60 KB with FreeRTOS + HAL).
+
+## D-007 — An image only runs from the slot it was linked for: two builds per release (2026-12-01)
+
+- **Problem:** the linker writes absolute addresses into the image (vector table,
+  function pointers, constant addresses). An image linked for `0x0804_0000` does not
+  work when copied to `0x0806_0000`.
+- **Options considered:**
+  - **A. Two builds per release:** link each version twice (slot A / slot B). The device
+    reports its passive slot and receives the matching image. True A/B, rollback is just a
+    flag change, simple bootloader. Cost: two link configurations, protocol must
+    identify the target slot.
+  - **B. Fixed execution slot + copy:** the app always runs from A; B is the download area and
+    the bootloader copies B → A. One build, but the copy destroys the running image;
+    rollback needs a backup copy or a power-loss-safe swap (complex).
+  - **C. Position-independent code (`-fPIE`):** one image runs anywhere, but startup
+    code must relocate the GOT and the vector table at run time. Fiddly with GCC + HAL +
+    FreeRTOS; missed relocations cause silent jumps into the wrong slot.
+- **Choice:** **A**.
+- **Reason:** matches the requirement "switch the active slot"; makes rollback trivial;
+  addresses are resolved by the linker at build time (no run-time fix-up code to debug).
+- **Consequence:** `app/` needs two linker scripts (or one parameterized) and produces
+  two images per release; each image must carry/declare its target slot so the bootloader
+  can reject an image built for the wrong slot.
+
+## D-008 — Sectors 4 and 5: data storage and reserved staging area (2026-12-01)
+
+- **Choice:** sector 4 (64 KB) = persistent data (config, logs); sector 5 (128 KB) =
+  **reserved** as a possible encrypted-download staging area.
+- **Reason:** code can only execute from plaintext flash. If the bootloader is the one
+  that decrypts (requirement 3), the encrypted package needs a place to land first, and
+  sector 5 is the same size as a slot. The final decision (stage + decrypt in the
+  bootloader vs. decrypt while receiving) is made in Phase 4.
+- **Note:** flash endurance is ~10 k erase cycles per sector, so frequent logging in sector 4
+  must batch writes.
+
 ---
 
 ## Flash memory map
 
-_To be defined in Phase 1/2. STM32F411RE sectors for reference (RM0383, §3.3):_
+STM32F411RE, 512 KB single-bank flash (sector layout from RM0383 §3.3).
 
-| Sector | Address range             | Size   |
-|--------|---------------------------|--------|
-| 0      | 0x0800_0000 – 0x0800_3FFF | 16 KB  |
-| 1      | 0x0800_4000 – 0x0800_7FFF | 16 KB  |
-| 2      | 0x0800_8000 – 0x0800_BFFF | 16 KB  |
-| 3      | 0x0800_C000 – 0x0800_FFFF | 16 KB  |
-| 4      | 0x0801_0000 – 0x0801_FFFF | 64 KB  |
-| 5      | 0x0802_0000 – 0x0803_FFFF | 128 KB |
-| 6      | 0x0804_0000 – 0x0805_FFFF | 128 KB |
-| 7      | 0x0806_0000 – 0x0807_FFFF | 128 KB |
+| Sector | Address range             | Size   | Region                          | Decision |
+|--------|---------------------------|--------|---------------------------------|----------|
+| 0      | 0x0800_0000 – 0x0800_3FFF | 16 KB  | Bootloader                      | D-004    |
+| 1      | 0x0800_4000 – 0x0800_7FFF | 16 KB  | Bootloader                      | D-004    |
+| 2      | 0x0800_8000 – 0x0800_BFFF | 16 KB  | Bootloader                      | D-004    |
+| 3      | 0x0800_C000 – 0x0800_FFFF | 16 KB  | Metadata                        | D-005    |
+| 4      | 0x0801_0000 – 0x0801_FFFF | 64 KB  | Persistent data (config/logs)   | D-008    |
+| 5      | 0x0802_0000 – 0x0803_FFFF | 128 KB | Reserved: download staging      | D-008    |
+| 6      | 0x0804_0000 – 0x0805_FFFF | 128 KB | Slot A                          | D-006    |
+| 7      | 0x0806_0000 – 0x0807_FFFF | 128 KB | Slot B                          | D-006    |
+
+```
+0x0800_0000 ┌────────────────────────┐
+            │ Bootloader (48 KB)     │ sectors 0–2
+0x0800_C000 ├────────────────────────┤
+            │ Metadata (16 KB)       │ sector 3
+0x0801_0000 ├────────────────────────┤
+            │ Data (64 KB)           │ sector 4
+0x0802_0000 ├────────────────────────┤
+            │ Staging (128 KB, rsvd) │ sector 5
+0x0804_0000 ├────────────────────────┤
+            │ Slot A (128 KB)        │ sector 6
+0x0806_0000 ├────────────────────────┤
+            │ Slot B (128 KB)        │ sector 7
+0x0808_0000 └────────────────────────┘
+```

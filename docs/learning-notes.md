@@ -33,6 +33,17 @@ One section per phase: concepts learned, pitfalls hit, open questions.
   (`.isr_vector` at `0x0800_0000`, size `0x198` = 16 system + 86 IRQ vectors). The
   *contents* come from the chip's memory (debugger Memory view / STM32CubeProgrammer).
 
+- **Flash program vs. erase:** programming only turns bits 1 → 0; getting back to `0xFF`
+  needs a sector erase (RM0383 §3.5). Erase granularity drives the whole memory map: one
+  region per sector. A 128 KB erase takes ~1 s (seconds worst case), a real window for
+  power loss.
+- **Flash is non-volatile, RAM is volatile.** "Storage in flash" = persistent data, with
+  limited endurance (~10 k erase cycles per sector).
+- **Images are linked for one address:** the vector table, function pointers and constant
+  addresses are absolute. The same `.bin` cannot run from both slots → two builds per
+  release (D-007). Position-independent code would move that problem from the linker
+  (build time) to our own startup code (run time).
+
 ### Pitfalls
 - **CubeMX USER CODE blocks:** code written outside `/* USER CODE BEGIN x */ ... END x */`
   is deleted when code is regenerated from the `.ioc`. The initial blink code was placed

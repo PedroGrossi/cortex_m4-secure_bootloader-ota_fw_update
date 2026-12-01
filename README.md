@@ -23,13 +23,25 @@ on an STM32 Nucleo-F411RE (Cortex-M4, 512 KB flash, 128 KB RAM).
 
 ## Architecture overview
 
-_To be filled in as the design is decided (see [docs/decisions.md](docs/decisions.md))._
+Flash layout (details and rationale in [docs/decisions.md](docs/decisions.md)):
+
+| Region                    | Sectors | Start address | Size   |
+|---------------------------|---------|---------------|--------|
+| Bootloader                | 0–2     | `0x0800_0000` | 48 KB  |
+| Metadata                  | 3       | `0x0800_C000` | 16 KB  |
+| Persistent data           | 4       | `0x0801_0000` | 64 KB  |
+| Staging (reserved)        | 5       | `0x0802_0000` | 128 KB |
+| Slot A                    | 6       | `0x0804_0000` | 128 KB |
+| Slot B                    | 7       | `0x0806_0000` | 128 KB |
+
+Each release of the app is built twice, once linked for slot A and once for slot B.
+The bootloader boots the active slot and falls back to the other one on failure.
 
 ## Status
 
 | Phase | Description                         | Status      |
 |-------|-------------------------------------|-------------|
-| 0     | Setup, repo, blink test             | In progress |
+| 0     | Setup, repo, blink test, memory map | Done        |
 | 1     | Basic bootloader + jump to app      | Not started |
 | 2     | A/B slots with rollback             | Not started |
 | 3     | FreeRTOS app (sensor + OLED)        | Not started |
