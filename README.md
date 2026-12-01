@@ -55,7 +55,8 @@ Toolchain: STM32CubeIDE 1.19 (GCC arm-none-eabi, ST-Link).
 
 1. Import both projects into a CubeIDE workspace:
    *File → Import → General → Existing Projects into Workspace* → select the repo root.
-   (The CubeIDE project for `app/` is named `App`.)
+   (CubeIDE names the projects after their folders: `bootloader` and `app`; build
+   outputs are `<project>/Debug/<project>.elf`.)
 2. Build each project (hammer icon).
 3. Flash with the debugger, or with STM32CubeProgrammer.
 

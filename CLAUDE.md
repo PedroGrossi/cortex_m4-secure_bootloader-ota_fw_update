@@ -15,7 +15,7 @@ Project: a **secure dual-slot (A/B) firmware update system with OTA over WiFi** 
 1. **Two separate firmware projects** in one git monorepo:
    - `bootloader/` — bare-metal (no RTOS), small, decides which firmware to run.
    - `app/` — main firmware running **FreeRTOS** (CMSIS-RTOS v2 via CubeMX).
-     (The CubeIDE project inside `app/` is named `App`.)
+     (CubeIDE imports it as project `app`; build outputs are `app/Debug/app.*`.)
 2. **Active/passive (A/B) slots**: a new firmware download ALWAYS goes to the passive slot.
    Only if the download is complete and validated does the device switch the active slot.
    If the new firmware fails to confirm a healthy boot, the bootloader must **roll back**

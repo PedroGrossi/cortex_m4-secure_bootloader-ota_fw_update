@@ -11,8 +11,9 @@ Each entry records: the options considered, the choice made, the reason, and the
 - **Choice:** (b) two projects, `bootloader/` and `app/`, plus `tools/` and `docs/`.
 - **Reason:** separate linker scripts, startup code and CubeMX configurations are much
   clearer as separate projects. A single repo keeps them versioned together.
-- **Note:** the `app/` folder holds a CubeIDE project still named `App` (only the
-  folder was renamed, which avoids editing `.project`, `.cproject` and `.ioc`).
+- **Note:** only the folder was renamed (`App/` → `app/`); `.project` and `App.ioc` still
+  say `App`. Because the project sits directly in the workspace folder, CubeIDE imports it
+  as **`app`** (folder name), so build outputs are `app/Debug/app.elf|.map|.list`.
 
 ## D-002 — What goes into git (2026-11-24)
 
