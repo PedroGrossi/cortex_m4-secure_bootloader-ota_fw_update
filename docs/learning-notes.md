@@ -10,6 +10,29 @@ One section per phase: concepts learned, pitfalls hit, open questions.
 - What belongs in version control for a CubeIDE project: sources and project definition
   (`.ioc`, `.project`, `.cproject`), never build output or workspace state (`.metadata/`).
 
+- **Reset sequence (Cortex-M4):** the CPU reads two words from the start of boot memory
+  (`0x0800_0000` with BOOT0 = 0):
+  - word 0 → initial **MSP** = `_estack` = `ORIGIN(RAM) + LENGTH(RAM)` = `0x2002_0000`.
+    The stack is *full-descending* (decrement, then write), so the first push lands at
+    `0x2001_FFFC`. The stack grows down toward `.bss`/heap, so an overflow silently
+    corrupts globals.
+  - word 1 → **reset vector** = `0x0800_08A5`, while `Reset_Handler` is at `0x0800_08A4`
+    in the `.map`.
+- **Thumb bit:** bit 0 of any branch target / vector is copied into **EPSR.T**, not used
+  as an address. Cortex-M only executes Thumb, so it must be 1; with 0 the CPU raises a
+  UsageFault (INVSTATE) → HardFault. The toolchain sets it automatically for
+  `%function` symbols. (PM0214 §2.1.3, §2.3.4.) → In Phase 1, never mask it off when
+  jumping to the app.
+- **Little-endian:** the memory view shows `A5 08 00 08` at `0x0800_0004`, which is the word
+  `0x0800_08A5`. Thumb-2 code is made of little-endian halfwords: `DF F8 34 D0` →
+  `0xF8DF 0xD034` = `LDR.W SP, [PC, #0x34]` = `ldr sp, =_estack`.
+- **Why `Reset_Handler` reloads SP** even though hardware already did: when something
+  enters it without a real reset (a debugger, or our bootloader jumping to the app), SP
+  may hold anything.
+- **Where to look:** the `.map` file shows *where* sections and symbols are placed
+  (`.isr_vector` at `0x0800_0000`, size `0x198` = 16 system + 86 IRQ vectors). The
+  *contents* come from the chip's memory (debugger Memory view / STM32CubeProgrammer).
+
 ### Pitfalls
 - **CubeMX USER CODE blocks:** code written outside `/* USER CODE BEGIN x */ ... END x */`
   is deleted when code is regenerated from the `.ioc`. The initial blink code was placed

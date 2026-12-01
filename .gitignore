@@ -20,7 +20,11 @@
 # ---------------------------------------------------------------
 .metadata/
 RemoteSystemsTempFiles/
+# Debug configurations: contain absolute paths, recreated by CubeIDE on first Debug
+*.launch
 *.launch.bak
+# IDE view preferences (SFR register view), not build-relevant
+**/.settings/com.st.stm32cube.ide.mcu.sfrview.prefs
 
 # ---------------------------------------------------------------
 # Secrets: crypto keys for Phase 4. NEVER commit these.
