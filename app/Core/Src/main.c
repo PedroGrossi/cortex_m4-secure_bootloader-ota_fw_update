@@ -44,6 +44,8 @@ UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
 
+extern uint32_t g_pfnVectors[];
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -67,6 +69,9 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
+
+  SCB->VTOR = (uint32_t)&g_pfnVectors;
+  __DSB();
 
   /* USER CODE END 1 */
 

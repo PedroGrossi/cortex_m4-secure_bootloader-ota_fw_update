@@ -62,6 +62,24 @@ One section per phase: concepts learned, pitfalls hit, open questions.
   overflowed`). A too-large `LENGTH` (e.g. 64 K) would hide the overflow: the build
   succeeds and the first metadata erase silently destroys bootloader code.
 
+- **Changing `ORIGIN` shifts every address:** linking the app at `0x0804_0000` moved
+  `.isr_vector` and `Reset_Handler` by exactly `0x40000`; the code itself is identical.
+  Add a new `MEMORY` region and nothing moves, because `SECTIONS` places everything `>FLASH`.
+- **VTOR** (`SCB->VTOR`, `0xE000_ED08`, PM0214 §4.4.4) = base of the vector table used for
+  every exception (handler fetched from `VTOR + 4 × exception number`). Reset value
+  `0x0000_0000` → aliased to `0x0800_0000` = the **bootloader's** table. A jump is not a
+  reset: VTOR keeps its value until code changes it.
+- Without relocation, app interrupts run the bootloader's handlers (SysTick → bootloader's
+  `uwTick`). Here both `uwTick` happened to be at `0x2000_0070`, so it would have *seemed* to
+  work: a latent bug that appears when either image's RAM layout changes.
+- **Fix used (option C):** `SCB->VTOR = (uint32_t)&g_pfnVectors; __DSB();` in
+  `USER CODE BEGIN 1`, before `HAL_Init()`. The address comes from the linker (literal
+  `0x08040000` in the disassembly), so slot A/B builds stay correct automatically.
+  `extern uint32_t g_pfnVectors[];` makes the assembly symbol visible to C.
+- **VTOR must be set before the first interrupt is enabled.** `HAL_Init()` starts
+  SysTick (`HAL_InitTick`); `SystemClock_Config()` timeouts depend on `uwTick`.
+- **`__DSB()`** ensures the VTOR write completes before anything that depends on it.
+
 ### Pitfalls
 - Both projects have a file called `STM32F411RETX_FLASH.ld`. Check which project an editor
   tab belongs to before editing.
