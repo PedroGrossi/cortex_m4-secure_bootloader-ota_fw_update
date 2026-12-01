@@ -51,3 +51,20 @@ One section per phase: concepts learned, pitfalls hit, open questions.
 
 ### Open questions
 - _(add here)_
+
+---
+
+## Phase 1 — Basic bootloader + jump to app
+
+### Concepts
+- **Linker `MEMORY` regions enforce the memory map.** With the bootloader's `FLASH`
+  set to 48 K (sectors 0–2), growing past it fails the build (`region 'FLASH'
+  overflowed`). A too-large `LENGTH` (e.g. 64 K) would hide the overflow: the build
+  succeeds and the first metadata erase silently destroys bootloader code.
+
+### Pitfalls
+- Both projects have a file called `STM32F411RETX_FLASH.ld`. Check which project an editor
+  tab belongs to before editing.
+
+### Open questions
+- _(add here)_
