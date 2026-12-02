@@ -21,7 +21,9 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "boot_jump.h"
+#include "memory_map.h"
+#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -90,7 +92,16 @@ int main(void)
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+  if (boot_is_app_plausible(SLOT_A_START))
+  {
+	  char msg_jump[] = "BL: jumping to slot A\r\n";
+	  HAL_UART_Transmit(&huart2, (uint8_t *)msg_jump, strlen(msg_jump), 100);
 
+	  boot_jump_to_app(SLOT_A_START);
+  }
+
+  char msg_no_app[] = "BL: no valid app\r\n";
+  HAL_UART_Transmit(&huart2, (uint8_t *)msg_no_app, strlen(msg_no_app), 100);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -100,7 +111,7 @@ int main(void)
     /* USER CODE END WHILE */
     /* USER CODE BEGIN 3 */
 	  HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
-	  HAL_Delay(500);
+	  HAL_Delay(100);
   }
   /* USER CODE END 3 */
 }

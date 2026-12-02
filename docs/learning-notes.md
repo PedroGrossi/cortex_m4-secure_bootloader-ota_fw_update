@@ -80,6 +80,30 @@ One section per phase: concepts learned, pitfalls hit, open questions.
   SysTick (`HAL_InitTick`); `SystemClock_Config()` timeouts depend on `uwTick`.
 - **`__DSB()`** ensures the VTOR write completes before anything that depends on it.
 
+- **Jump sequence** (`bootloader/Core/Src/boot_jump.c`), and why this order:
+  1. Read the app's MSP (word 0) and reset vector (word 1) first.
+  2. `HAL_RCC_DeInit()`: back to HSI 16 MHz, PLL off. Must run *while SysTick works*
+     (it uses `HAL_GetTick()` timeouts). Check `!= HAL_OK`, not `== HAL_TIMEOUT`.
+  3. `HAL_DeInit()`: force-reset all bus peripherals.
+  4. `__disable_irq()` (PRIMASK = 1), stop SysTick (CTRL/LOAD/VAL) and clear its
+     pending bit (`SCB->ICSR = PENDSTCLR`; SysTick is a system exception, not an NVIC IRQ).
+  5. Disable and clear pending all NVIC IRQs (`ICER`/`ICPR`, write 1s).
+  6. `SCB->VTOR = slot_start` (the table's *location*, not its contents).
+  7. `__set_MSP(app_msp)`, then no stack use.
+  8. `__enable_irq()`: the CubeMX app never calls it. With PRIMASK = 1, SysTick stays
+     pending forever, `HAL_Delay()` never returns, and the LED stays on with no fault.
+  9. Call through a function pointer → `blx` keeps the Thumb bit.
+- **Address of the table vs. its contents:** `slot_start` = where the table is;
+  `app_msp` / `app_entry` = values stored in it.
+- **Symbols are per project:** `g_pfnVectors` in the bootloader is the *bootloader's*
+  table. The bootloader knows the app only by addresses (`memory_map.h`).
+- **`__weak` functions:** HAL ships default (weak) definitions that the linker replaces
+  with a strong one if it exists (e.g. `HAL_RCC_DeInit` in `_rcc_ex.c`, UART callbacks).
+- **UART TXE vs TC:** TXE = data register empty (byte still shifting out); TC = last bit
+  sent. Blocking `HAL_UART_Transmit()` waits for TC, so a jump/deinit after it doesn't cut
+  the message. With a too-short timeout it returns `HAL_TIMEOUT` and the tail gets cut.
+  Non-blocking (`_IT`/`_DMA`) versions require waiting for TC manually.
+
 ### Pitfalls
 - Both projects have a file called `STM32F411RETX_FLASH.ld`. Check which project an editor
   tab belongs to before editing.
