@@ -42,7 +42,7 @@ The bootloader boots the active slot and falls back to the other one on failure.
 | Phase | Description                         | Status      |
 |-------|-------------------------------------|-------------|
 | 0     | Setup, repo, blink test, memory map | Done        |
-| 1     | Basic bootloader + jump to app      | Not started |
+| 1     | Basic bootloader + jump to app      | In progress (1.1–1.5 done; 1.6 write protection next) |
 | 2     | A/B slots with rollback             | Not started |
 | 3     | FreeRTOS app (sensor + OLED)        | Not started |
 | 4     | Cryptography                        | Not started |
@@ -60,4 +60,13 @@ Toolchain: STM32CubeIDE 1.19 (GCC arm-none-eabi, ST-Link).
 2. Build each project (hammer icon).
 3. Flash with the debugger, or with STM32CubeProgrammer.
 
-_Flashing order and addresses are defined in Phase 1._
+Flash both images with STM32CubeProgrammer (CLI shown; the `.elf` carries the address,
+and only the sectors each image covers are erased):
+
+```
+STM32_Programmer_CLI -c port=SWD -w bootloader/Debug/bootloader.elf -v -rst   # sectors 0-2
+STM32_Programmer_CLI -c port=SWD -w app/Debug/app.elf -v -rst                 # slot A, sector 6
+```
+
+Serial log: USART2 via the ST-Link virtual COM port, 115200 8N1
+(`minicom -D /dev/ttyACM0 -b 115200`).

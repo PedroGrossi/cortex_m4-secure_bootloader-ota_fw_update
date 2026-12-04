@@ -104,6 +104,17 @@ One section per phase: concepts learned, pitfalls hit, open questions.
   the message. With a too-short timeout it returns `HAL_TIMEOUT` and the tail gets cut.
   Non-blocking (`_IT`/`_DMA`) versions require waiting for TC manually.
 
+- **Flashing two images (step 1.5, verified on the board):** program `.elf` files, not
+  `.bin`; the `.elf` carries each section's load address, so no address is typed by hand.
+  `STM32_Programmer_CLI -c port=SWD -w <file>.elf -v -rst` erases only the sectors the
+  image covers: bootloader → sector 0 (0.37 s), app → sector 6 (~1.1 s, 128 KB erase).
+- On the chip: bootloader word 1 = `0x08000A61`, app word 1 = `0x08040901`; both equal
+  their `.map` `Reset_Handler` + 1. Addresses move as code grows, which is why the
+  bootloader reads the reset vector instead of hard-coding it.
+- **Every CubeProgrammer connection resets the MCU** ("Reset mode: Software reset"), so
+  each CLI command = one extra boot in the serial log; a connection can cut a message
+  mid-transmission (`APP: ruBL: …`). Not a firmware bug.
+
 ### Pitfalls
 - Both projects have a file called `STM32F411RETX_FLASH.ld`. Check which project an editor
   tab belongs to before editing.
