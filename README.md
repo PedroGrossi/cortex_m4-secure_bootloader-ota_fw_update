@@ -42,7 +42,7 @@ The bootloader boots the active slot and falls back to the other one on failure.
 | Phase | Description                         | Status      |
 |-------|-------------------------------------|-------------|
 | 0     | Setup, repo, blink test, memory map | Done        |
-| 1     | Basic bootloader + jump to app      | In progress (1.1–1.5 done; 1.6 write protection next) |
+| 1     | Basic bootloader + jump to app      | Done        |
 | 2     | A/B slots with rollback             | Not started |
 | 3     | FreeRTOS app (sensor + OLED)        | Not started |
 | 4     | Cryptography                        | Not started |

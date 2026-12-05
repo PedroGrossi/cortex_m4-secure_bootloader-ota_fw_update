@@ -91,6 +91,22 @@ Each entry records: the options considered, the choice made, the reason, and the
 - **Note:** flash endurance is ~10 k erase cycles per sector, so frequent logging in sector 4
   must batch writes.
 
+## D-009 — Bootloader write protection: verify now, enforce at release (2026-12-04)
+
+- **Mechanism:** option bytes `nWRP[2:0]` = 0 → sectors 0–2 refuse program/erase
+  (`WRPERR`); reading and execution are unaffected (RM0383 §3.6). Reversible. Protects
+  against software accidents only; a debugger can clear it (attacker model → RDP, Phase 4).
+- **Options considered:**
+  - **A. Protect now, keep it on:** always protected, but every bootloader reflash in
+    Phases 2–4 needs an option-byte session (slow, more chances for mistakes).
+  - **B. Enable and verify now, then remove; re-enable for release and Phase 6 tests.**
+  - **C. Bootloader sets WRP itself at boot** (`HAL_FLASHEx_OBProgram()`): production
+    pattern, but makes development reflashing harder.
+- **Choice:** **B** now; **C** as a "release hardening" step at the end of Phase 4.
+- **Reason:** the bootloader changes a lot until Phase 4, and nothing writes flash from
+  firmware before Phase 2, so the risk during development is low.
+- **Never touch:** RDP (level 2 is irreversible) and SPRMOD (turns nWRP into PCROP).
+
 ---
 
 ## Flash memory map

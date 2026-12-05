@@ -50,7 +50,7 @@ One section per phase: concepts learned, pitfalls hit, open questions.
   between `USER CODE END WHILE` and `USER CODE BEGIN 3`, which is outside a block.
 
 ### Open questions
-- _(add here)_
+- None.
 
 ---
 
@@ -115,9 +115,22 @@ One section per phase: concepts learned, pitfalls hit, open questions.
   each CLI command = one extra boot in the serial log; a connection can cut a message
   mid-transmission (`APP: ruBL: …`). Not a firmware bug.
 
+- **Option bytes (step 1.6, verified):** separate config area loaded at reset, survives
+  power cycles (RM0383 §3.6). `nWRP[7:0]` is active-low: protecting sectors 0–2 →
+  `0b1111_1000` = `0xF8`. In the CubeProgrammer GUI, ticked = bit 1 = *not* protected.
+  With WRP on, erasing or flashing sector 0 fails; slot A still flashes; the bootloader
+  still runs (WRP blocks program/erase, not read/execute). Removed again per D-009.
+- **Never touch RDP or SPRMOD.** RDP level 2 (`0xCC`) is permanent; going from level 1 back to
+  0 mass-erases the chip. SPRMOD = 1 turns nWRP into PCROP.
+- CLI: `-ob displ` shows all option bytes with descriptions: the safe way to *read* them.
+
 ### Pitfalls
+- `-e 0` with protection removed **succeeds and erases the bootloader**; the CLI message
+  ("erased successfully, protected sectors are not erased") is easy to misread.
 - Both projects have a file called `STM32F411RETX_FLASH.ld`. Check which project an editor
   tab belongs to before editing.
 
 ### Open questions
-- _(add here)_
+- `BOR_LEV = 0x3` (brown-out reset OFF, factory default): flash writes/erases while the
+  supply collapses below ~2.7 V can corrupt data. Evaluate enabling BOR in Phase 6
+  (power-loss tests).
