@@ -107,6 +107,43 @@ Each entry records: the options considered, the choice made, the reason, and the
   firmware before Phase 2, so the risk during development is low.
 - **Never touch:** RDP (level 2 is irreversible) and SPRMOD (turns nWRP into PCROP).
 
+## D-010 — Boot information: image facts vs. device state (2026-12-04)
+
+- **Principle:** anything the bootloader can check by itself is *not* stored as state.
+  Image facts are computed on the PC and travel with the image; only what changes on the
+  device lives in the metadata sector (the part that is hard to update safely).
+- **Image facts (image header):** `magic`, `header_version`, `image_version`,
+  `target_slot` (safety check for D-007: refuse an image linked for the other slot),
+  `image_size`, `image_crc32` (complete + undamaged ⇒ no "download finished" flag).
+- **Device state (metadata):** `active_slot` (last confirmed slot = fallback),
+  `pending_slot` (new image awaiting trial, or none), `boot_attempts`, `confirmed`.
+- **Trial boot rule:** the **bootloader** increments `boot_attempts` and writes it to
+  flash **before** jumping, so an image that crashes immediately is still counted.
+  Above the limit → roll back to `active_slot`.
+- **Hang detection:** the bootloader starts the IWDG before jumping (cannot be stopped
+  once started); the app must refresh it and, after its self-check, write `confirmed`.
+- **Rejected:** universal (slot-independent) images, see D-007 (kept option A).
+- **Deferred to Phase 4:** anti-rollback (refuse older versions).
+
+## D-011 — Image header location: 0x200 bytes in front of the vector table (2026-12-04)
+
+- **Options considered:**
+  - **A. Header first (MCUboot style):** `slot+0x000` header, `slot+0x200` vector table.
+  - **B. Header after the vector table:** CRC must skip its own field; tool must patch the
+    middle of the binary; awkward for Phase 4 encryption.
+  - **C. Trailer at end of slot:** image must be padded to 128 KB or written in two parts.
+- **Choice:** **A**, header size fixed at **0x200**.
+- **Reason:** the vector table must be aligned to its size rounded up to a power of two
+  (102 entries × 4 = 408 → 512 = 0x200, PM0214 §4.4.4); VTOR ignores bits [6:0]. A smaller
+  header would put the table off-alignment and the CPU would read the header as vectors.
+  The CRC covers one contiguous range (the image after the header). Extends naturally to
+  the Phase 4 package (header → encrypted payload → signature).
+- **Consequences:** app `FLASH ORIGIN` = slot start + 0x200, `LENGTH` = 128 K − 0x200
+  (the app's VTOR code is unchanged because it uses `&g_pfnVectors`); the bootloader jumps
+  using the table at `slot_start + 0x200`; images are flashed as a **packaged `.bin`**
+  (header + app) produced by a PC tool in `tools/`. Flashing `app.elf` alone leaves the
+  header blank → the bootloader correctly rejects it.
+
 ---
 
 ## Flash memory map
